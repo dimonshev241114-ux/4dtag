@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: 4dtag
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build -w client
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 22

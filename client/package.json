@@ -1,0 +1,6 @@
+{
+  "name": "@4dtag/client", "version": "0.1.0", "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc --noEmit -p . && vite build", "preview": "vite preview" },
+  "dependencies": { "@4dtag/shared": "*", "three": "^0.170.0", "@dimforge/rapier3d-compat": "^0.14.0" },
+  "devDependencies": { "vite": "^6.0.0", "typescript": "^5.6.0", "@types/three": "^0.170.0" }
+}

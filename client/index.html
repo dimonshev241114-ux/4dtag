@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4D TAG</title>
+  <link rel="stylesheet" href="/src/ui/style.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" hidden>
+    <div id="crosshair"></div>
+    <div id="roster"></div>
+    <div id="flash"></div>
+    <div id="round-top"><span id="role-pill" class="pill"></span><span id="timer"></span><span id="prison-pill" class="pill"></span><span id="lives-pill" class="pill"></span><span id="dim-pill" class="pill"></span><span id="zone-pill" class="pill"></span></div>
+    <div id="spec" hidden></div>
+    <div id="gadgets"></div>
+    <div id="effects"></div>
+    <div id="center-msg"></div>
+    <div id="rescue" hidden><span>FREEING PRISONERS…</span><div class="rbar"><i id="rescue-bar"></i></div></div>
+    <div id="netstats" hidden></div>
+    <div id="status">
+      <div class="row"><span id="p-mode" class="pill"></span><span id="p-jump" class="pill"></span><span id="p-hook" class="pill"></span></div>
+      <div class="bar"><i id="hook-bar"></i></div>
+      <div class="meta"><span id="speed"></span><span id="fps"></span></div>
+    </div>
+  </div>
+
+  <div id="ui"></div>
+
+  <div id="pause" hidden>
+    <div class="panel">
+      <h2>Paused</h2>
+      <p class="cta">Click to resume</p>
+      <ul class="keys">
+        <li><b>W A S D</b> move</li>
+        <li><b>Shift</b> sprint</li>
+        <li><b>Space</b> jump (again in air)</li>
+        <li><b>C / Ctrl</b> crouch · slide</li>
+        <li><b>Right mouse / E</b> grapple (hold)</li>
+        <li><b>1 – 5</b> gadgets</li>
+        <li><b>Wall + W</b> wall run · jump off</li>
+        <li><b>F3</b> network stats</li>
+        <li><b>Esc</b> release mouse</li>
+      </ul>
+      <div class="btnrow" id="pause-actions"></div>
+    </div>
+  </div>
+
+  <div id="banner" hidden></div>
+  <div id="toasts"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
