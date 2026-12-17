@@ -196,10 +196,10 @@ export class Renderer {
 
   render() {
     const now = performance.now();
-    const dt = Math.min(0.1, (now - this.lastT) / 1000); this.lastT = now;
+    const rawDt = (now - this.lastT) / 1000; const dt = Math.min(0.1, rawDt); this.lastT = now;
     this.mapBuilder?.update(dt, now / 1000, this.warning);
     this.portalView?.render(this.scene, this.camera, now / 1000);
-    this.phaseK += (this.phaseTarget - this.phaseK) * (1 - Math.exp(-dt * 6));
+    this.phaseK += (this.phaseTarget - this.phaseK) * (1 - Math.exp(-Math.min(0.5, rawDt) * 6));
     if (this.phaseTarget === 0 && this.phaseK < 0.01) this.phaseK = 0;
     if (this.phaseK > 0.005) {
       this.phaseFx ??= new PhaseFx();
