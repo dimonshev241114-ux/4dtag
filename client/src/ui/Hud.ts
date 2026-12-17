@@ -47,24 +47,32 @@ export class Hud {
     if (rescue > 0) { const w = Math.round(rescue * 100) + '%'; const b = this.el('rescue-bar'); if (b.style.width !== w) b.style.width = w; }
   }
 
-  private gadgetRole: Role | 'none' | null = null;
+  private gadgetRole: string | null = null;
   private slots = new Map<GadgetId, { root: HTMLElement; cd: HTMLElement; st: HTMLElement }>();
 
   /** (Re)build the gadget list for a role (null/none clears it). */
-  buildGadgets(role: Role | 'none') {
-    if (this.gadgetRole === role) return;
-    this.gadgetRole = role; this.slots.clear();
+  buildGadgets(role: Role | 'none', loadout?: GadgetId[]) {
+    const sig = role + ':' + (loadout?.join(',') ?? '');
+    if (this.gadgetRole === sig) return;
+    this.gadgetRole = sig; this.slots.clear();
     const box = this.el('gadgets'); box.textContent = '';
     if (role === 'none') return;
-    for (const g of gadgetsFor(role)) {
+    (loadout ?? gadgetsFor(role)).forEach((g, idx) => {
       const def = GADGETS[g];
       const root = document.createElement('div'); root.className = 'gslot ready'; root.title = def.blurb;
-      const k = document.createElement('span'); k.className = 'k'; k.textContent = String(def.key);
+      const k = document.createElement('span'); k.className = 'k'; k.textContent = String(idx + 1);
       const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = def.name;
       const st = document.createElement('span'); st.className = 'st';
       const cd = document.createElement('i'); cd.className = 'cd';
       root.append(cd, k, nm, st); box.append(root); this.slots.set(g, { root, cd, st });
-    }
+    });
+  }
+
+  /** Flashbang: white screen that holds, then fades out over the remaining time. */
+  whiteout(seconds: number) {
+    const el = this.el('whiteout');
+    el.style.transition = 'none'; el.style.opacity = '1';
+    window.setTimeout(() => { el.style.transition = `opacity ${Math.max(0.3, seconds * 0.65)}s ease-out`; el.style.opacity = '0'; }, Math.max(80, seconds * 350));
   }
 
   /** status = [cooldown s, active s, ammo] per gadget in GADGET_ORDER (ammo -1 = n/a). */

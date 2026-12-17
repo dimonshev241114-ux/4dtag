@@ -1,5 +1,5 @@
 import type WebSocket from 'ws';
-import { DEFAULT_LOOK, encodeMsg, type Look, type ServerMsg } from '@4dtag/shared';
+import { DEFAULT_CLASSES, DEFAULT_LOOK, encodeMsg, type ClassChoice, type Look, type ServerMsg } from '@4dtag/shared';
 import { CONFIG } from './config';
 import type { Room } from './Room';
 
@@ -9,6 +9,9 @@ export class Session {
   room: Room | null = null;
   slot = -1;
   look: Look = { ...DEFAULT_LOOK };
+  classes: ClassChoice = { ...DEFAULT_CLASSES };
+  /** has presented the secret unlock code (allows locked classes) */
+  unlocked = false;
   ready = false;
   graceTimer: NodeJS.Timeout | null = null;
   lastSeen = Date.now();

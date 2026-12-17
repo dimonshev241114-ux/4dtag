@@ -1,4 +1,4 @@
-import { PROTOCOL_VERSION, encodeMsg, type ClientMsg, type Look, type ServerMsg } from '@4dtag/shared';
+import { PROTOCOL_VERSION, encodeMsg, type ClassChoice, type ClientMsg, type Look, type ServerMsg } from '@4dtag/shared';
 
 export type ConnStatus = 'idle' | 'connecting' | 'open' | 'reconnecting' | 'closed';
 
@@ -70,6 +70,12 @@ export class Connection {
   /** cosmetic look sent with hello and whenever it changes */
   look: Look | undefined;
   setLook(l: Look) { this.look = l; if (this.isOpen) this.raw({ t: 'look', look: l }); }
+  /** class choice per role, sent with hello and whenever it changes */
+  cls: ClassChoice | undefined;
+  /** secret unlock code (already validated locally; the server checks it again) */
+  unlock: string | undefined;
+  sendUnlock(code: string) { this.unlock = code; if (this.isOpen) this.raw({ t: 'unlock', code }); }
+  setClass(c: ClassChoice) { this.cls = c; if (this.isOpen) this.raw({ t: 'class', cls: c }); }
 
   /** Open the connection (resumes an existing session if the tab has a token). Resolves once welcomed. */
   connect(name: string): Promise<boolean> {
@@ -89,7 +95,7 @@ export class Connection {
     this.ws = ws;
     ws.onopen = () => {
       const token = store.get(TOKEN_KEY) ?? undefined;
-      this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.name, token, look: this.look });
+      this.raw({ t: 'hello', v: PROTOCOL_VERSION, name: this.name, token, look: this.look, cls: this.cls, unlock: this.unlock });
     };
     ws.onmessage = (ev) => {
       let m: ServerMsg;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PhaseFx } from './PhaseFx';
 import type { MapDef } from '@4dtag/shared';
 import { MapBuilder } from './MapBuilder';
 import { PortalView } from './PortalView';
@@ -188,13 +189,23 @@ export class Renderer {
   }
   setShiftWarning(on: boolean) { this.warning = on; }
 
+  /** 4D Shift vision strength target (0 = off). The effect eases in/out. */
+  private phaseTarget = 0; private phaseK = 0; private phaseFx: PhaseFx | null = null;
+  setPhase(on: boolean) { this.phaseTarget = on ? 1 : 0; }
+  get phaseStrength() { return this.phaseK; }
+
   render() {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.lastT) / 1000); this.lastT = now;
     this.mapBuilder?.update(dt, now / 1000, this.warning);
     this.portalView?.render(this.scene, this.camera, now / 1000);
-    this.gl.render(this.scene, this.camera);
-    this.viewModel?.render(this.gl);
+    this.phaseK += (this.phaseTarget - this.phaseK) * (1 - Math.exp(-dt * 6));
+    if (this.phaseTarget === 0 && this.phaseK < 0.01) this.phaseK = 0;
+    if (this.phaseK > 0.005) {
+      this.phaseFx ??= new PhaseFx();
+      this.phaseFx.render(this.gl, this.scene, this.camera, Math.min(1, this.phaseK), now / 1000);
+    } else this.gl.render(this.scene, this.camera);
+    if (this.phaseK < 0.6) this.viewModel?.render(this.gl);
     this.portalView?.endFrame();
   }
 }

@@ -1,7 +1,7 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type WebSocket from 'ws';
 import {
-  MAX_PLAYERS, PROTOCOL_VERSION, ROOM_CODE_CHARS, ROOM_CODE_LEN, encodeMsg,
+  MAX_PLAYERS, UNLOCK_HASH, PROTOCOL_VERSION, ROOM_CODE_CHARS, ROOM_CODE_LEN, encodeMsg,
   type ClientMsg, type ErrorCode, type ServerMsg,
 } from '@4dtag/shared';
 import { CONFIG } from './config';
@@ -109,7 +109,7 @@ export class GameServer {
     }
     const id = this.nextId++;
     const s = new Session(id, randomBytes(18).toString('base64url'), msg.name || `Player${id}`);
-    s.ws = ws; if (msg.look) s.look = msg.look;
+    s.ws = ws; if (msg.look) s.look = msg.look; if (msg.cls) s.classes = msg.cls; if (msg.unlock) s.unlocked = checkUnlock(msg.unlock);
     this.sessions.set(id, s); this.byToken.set(s.token, s);
     log(`session ${id} (${s.name}) connected`);
     s.send({ t: 'welcome', id, token: s.token, v: PROTOCOL_VERSION, resumed: false });
@@ -175,6 +175,8 @@ export class GameServer {
         room.leave(s); s.send({ t: 'left' }); return;
       }
       case 'name': { if (!s.room) { s.name = m.name; return; } const e = s.room.rename(s, m.name); if (e) this.err(s, e); return; }
+      case 'class': { s.classes = m.cls; return; }
+      case 'unlock': { s.unlocked = checkUnlock(m.code); s.send({ t: 'notice', msg: s.unlocked ? 'Secret class unlocked' : 'Wrong code' }); return; }
       case 'look': { s.look = m.look; s.room?.broadcastRoom(); return; }
       case 'ready': { if (!s.room) return this.err(s, 'not_in_room'); const e = s.room.setReady(s, m.ready); if (e) this.err(s, e); return; }
       case 'settings': { if (!s.room) return this.err(s, 'not_in_room'); const e = s.room.setSettings(s, m); if (e) this.err(s, e); return; }
@@ -205,3 +207,9 @@ export class GameServer {
   }
 }
 export type { ServerMsg };
+
+/** Constant-time-ish comparison of the code's SHA-256 with the stored hash. */
+export function checkUnlock(code: string): boolean {
+  const h = createHash('sha256').update(code).digest();
+  return timingSafeEqual(h, Buffer.from(UNLOCK_HASH, 'hex'));
+}

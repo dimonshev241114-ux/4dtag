@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import {
-  DT, GADGET_ORDER, GADGETS, MAX_CMDS_PER_MSG, freezeCmd, PhysicsWorld, PLAYER, VF, cmdToWire, decodeFull, decodeView, eyeOffset, getMap, newPlayerState, sanitizeCmd, stepPlayer, resolveDimensionOverlap, EV,
+  DT, CLASSES, GADGET_ORDER, GADGETS, gadgetsFor, type ClassId, type GadgetId, MAX_CMDS_PER_MSG, freezeCmd, PhysicsWorld, PLAYER, VF, cmdToWire, decodeFull, decodeView, eyeOffset, getMap, newPlayerState, sanitizeCmd, stepPlayer, resolveDimensionOverlap, EV,
   type HookState, type InputCmd, type MapDef, type MatchPlayer, type PlayerBody, type PlayerState, type RemoteView, type RoundInfo, type ServerMsg, DEFAULT_LOOK, type Look,
 } from '@4dtag/shared';
 import { Renderer } from '../render/Renderer';
+import { Minimap } from '../ui/Minimap';
+import { Grenades } from '../render/Grenades';
 import { audio } from '../audio/Audio';
 import { ViewModel } from '../render/ViewModel';
 import { Fx } from '../render/Fx';
@@ -91,6 +93,11 @@ export class NetGame {
   /** distance of the last big jump (portal / blink); the next frame must not interpolate across it */
   private snapView = false;
   private fx = new Fx();
+  private mini: Minimap;
+  private nades = new Grenades();
+  /** gadgets for the local player's class this round (key 1 = first) */
+  private loadout: GadgetId[] | null = null;
+  private myCls: ClassId | undefined;
   private gad: number[] = [];
   private decoys = new Map<number, DecoyView>();
   private info = new Map<number, { name: string; color: number; look: Look }>();
@@ -126,7 +133,11 @@ export class NetGame {
     this.pb.body.setTranslation(this.state.pos, true);
     this.phys.sync();
     this.prev = { ...this.state.pos };
-    this.renderer.scene.add(this.hookView.group, this.fx.group);
+    this.renderer.scene.add(this.hookView.group, this.fx.group, this.nades.group);
+    this.myCls = players.find((p) => p.id === selfId)?.cls;
+    if (this.myCls) this.loadout = [...CLASSES[this.myCls].loadout];
+    this.mini = new Minimap(map);
+    document.getElementById('hud')?.append(this.mini.canvas);
     for (const p of players) this.info.set(p.id, { name: p.name, color: p.color, look: p.look });
     for (const p of players) if (p.id !== selfId) this.addRemote(p);
     renderer.camera.fov = this.fov; renderer.camera.updateProjectionMatrix();
@@ -243,10 +254,11 @@ export class NetGame {
   private pollGadgetKeys() {
     const slot = this.input.takeGadget();
     if (slot === null || !this.round || this.round.phase !== 'active' || this.spectating) return;
-    const g = GADGET_ORDER[slot]; if (!g) return;
     const me = this.round.players.find((p) => p.id === this.selfId);
-    if (!me || me.caught || !GADGETS[g].roles.includes(me.role)) return;
-    const i = slot * 3;
+    if (!me || me.caught) return;
+    const g = (this.loadout ?? gadgetsFor(me.role))[slot]; if (!g) return;
+    if (!GADGETS[g].roles.includes(me.role)) return;
+    const i = GADGET_ORDER.indexOf(g) * 3;
     if (this.gad[i + 2] === 0) { audio.ammoEmpty(); return; }
     if ((this.gad[i] ?? 0) > 0) return;     // recharging
     this.conn.send({ t: 'use', g });
@@ -270,6 +282,25 @@ export class NetGame {
       this.fx.burst(m.a, 0x9a7bff, 2.4, 0.5); this.fx.burst(m.b, 0x4cf2ff, 2.4, 0.5);
       if (m.by !== this.selfId) audio.gadget('blink', { x: m.a[0]!, y: m.a[1]!, z: m.a[2]! });
       if (m.by === this.selfId) this.hud.flash('blue');
+    } else if (m.k === 'throw' && m.g) {
+      this.nades.throw(m.g, m.by, m.a, m.b);
+      audio.gadget(m.g, { x: m.a[0]!, y: m.a[1]!, z: m.a[2]! });
+      if (m.by === this.selfId) this.vm.trigger('use');
+    } else if (m.k === 'land' && m.g) {
+      this.nades.land(m.g, m.by, m.a);
+    } else if (m.k === 'burst' && m.g) {
+      this.nades.burst(m.g, m.by, m.a, m.b[0] ?? 0, m.b[1] ?? 0);
+      audio.grenadeBurst(m.g, { x: m.a[0]!, y: m.a[1]!, z: m.a[2]! });
+      const v = m.v ?? [];
+      let mineSecs = 0;
+      for (let i = 0; i + 1 < v.length; i += 2) if (v[i] === this.selfId) mineSecs = v[i + 1]!;
+      if (m.g === 'flash') {
+        this.fx.burst(m.a, 0xffffff, 7, 0.35);
+        if (mineSecs > 0) { this.hud.whiteout(mineSecs); audio.flashRing(mineSecs); this.hud.centre('FLASHED!', 'You are blinded and slowed'); this.centreUntil = performance.now() + Math.min(2500, mineSecs * 1000); }
+      } else if (m.g === 'emp') {
+        this.fx.burst(m.a, 0x4aa8ff, 8, 0.6);
+        if (mineSecs > 0) { this.hud.flash('blue'); this.hud.centre('EMP!', 'Your gadgets are jammed'); this.centreUntil = performance.now() + 2200; }
+      } else if (m.g === 'cryo') this.fx.burst(m.a, 0x9fe8ff, 5, 0.6);
     } else if (m.k === 'pop') {
       this.fx.burst(m.a, m.hit ? 0xffd166 : 0xffffff, 2.0, 0.45);
       audio.pop({ x: m.a[0]!, y: m.a[1]!, z: m.a[2]! });
@@ -286,7 +317,7 @@ export class NetGame {
     if (r.phase === 'countdown') { const n = Math.ceil(left); if (n !== this.lastBeep && n <= 3 && n >= 1) { this.lastBeep = n; audio.beep(); } }
     else if (this.lastBeep !== 0 && r.phase === 'active') { this.lastBeep = 0; audio.beep(true); }
     const meP = r.players.find((p) => p.id === this.selfId);
-    this.hud.buildGadgets(!meP || meP.eliminated ? 'none' : meP.role);
+    this.hud.buildGadgets(!meP || meP.eliminated ? 'none' : meP.role, this.loadout ?? undefined);
     this.hud.setGadgets(this.gad);
     const ghost = (this.gad[1] ?? 0) > 0, boosted = this.state.speedMul > 1.01, slowed = this.state.speedMul < 0.99;
     this.hud.setEffects(ghost, slowed, boosted);
@@ -497,9 +528,12 @@ export class NetGame {
     }
     this.lastYaw = this.input.yaw; this.lastPitch = this.input.pitch;
     this.pollGadgetKeys();
+    this.renderer.setPhase(!this.spectating && (this.gad[GADGET_ORDER.indexOf('phase') * 3 + 1] ?? 0) > 0);
     this.updateRemotes(dt, cam);
     this.updateDecoys(dt, cam);
+    this.drawMinimap(x, z);
     this.fx.update(dt, cam);
+    this.nades.update(dt);
     this.renderer.followLight(x, y, z);
     this.renderer.render();
 
@@ -536,6 +570,19 @@ export class NetGame {
       this.conn.send({ t: 'in', c: this.outbox.slice(i, i + MAX_CMDS_PER_MSG).map(cmdToWire) });
     }
     this.outbox.length = 0;
+  }
+
+  /** Minimap shows exactly what the server lets this client see: remotes with a fresh pose (invisible / hidden ones have none). */
+  private drawMinimap(x: number, z: number) {
+    let me = { x, z, yaw: this.state.yaw };
+    if (this.spectating) { const t = this.specTarget === null ? undefined : this.remotes.get(this.specTarget); if (t?.pose) me = { x: t.pose.x, z: t.pose.z, yaw: t.pose.yaw }; }
+    const tid = this.round?.taggerId;
+    const dots: { x: number; z: number; color: string; tagger?: boolean }[] = [];
+    for (const r of this.remotes.values()) {
+      if (!r.pose) continue;
+      dots.push({ x: r.pose.x, z: r.pose.z, color: '#' + r.color.toString(16).padStart(6, '0'), tagger: r.id === tid });
+    }
+    this.mini.draw(me, dots, performance.now());
   }
 
   private updateRemotes(dt: number, cam: THREE.Camera) {
@@ -627,7 +674,9 @@ export class NetGame {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.renderer.viewModel = null; this.vm.dispose();
+    this.renderer.setPhase(false);
+    this.renderer.viewModel = null; this.vm.dispose(); this.mini.dispose();
+    this.renderer.scene.remove(this.nades.group); this.nades.dispose();
     audio.stopMusic(); audio.stopLoop('wall'); audio.stopLoop('switch'); audio.setTension(0);
     cancelAnimationFrame(this.raf);
     window.removeEventListener('keydown', this.specKeys);

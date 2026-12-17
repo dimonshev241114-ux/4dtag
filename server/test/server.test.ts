@@ -1,6 +1,6 @@
 process.env.LOG = '0'; process.env.COUNTDOWN_S = '0.3'; process.env.GRACE_MS = '700'; process.env.HELLO_TIMEOUT_MS = '600';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION, BTN, type ServerMsg, type RoomInfo } from '@4dtag/shared';
+import { PROTOCOL_VERSION, BTN, GADGET_ORDER, type ServerMsg, type RoomInfo } from '@4dtag/shared';
 const { startServer } = await import('../src/index');
 
 let fails = 0;
@@ -48,7 +48,7 @@ async function startMatch(n: number, names = ['A', 'B', 'C', 'D']): Promise<{ cs
   const cs = await Promise.all(Array.from({ length: n }, (_, i) => C.connect(names[i])));
   const code = await cs[0]!.create();
   for (let i = 1; i < n; i++) await cs[i]!.join(code);
-  for (const c of cs) c.send({ t: 'ready', ready: true });
+  for (const c of cs) { c.send({ t: 'class', cls: { runner: 'ghost', tagger: 'hunter' } }); c.send({ t: 'ready', ready: true }); }
   await cs[0]!.roomWhere((r) => r.players.every((p) => p.ready));
   cs[0]!.send({ t: 'start' });
   await Promise.all(cs.map((c) => c.wait((m) => m.t === 'match')));
@@ -245,7 +245,7 @@ async function startMatch(n: number, names = ['A', 'B', 'C', 'D']): Promise<{ cs
   runner.send({ t: 'use', g: 'nuke' }); ok('unknown gadget id is rejected as a bad message', await runner.expectError('bad_message'));
   runner.snaps.length = 0; runner.send({ t: 'use', g: 'boost' }); await sleep(250);
   const sn = lastSnap(runner);
-  ok('snapshots carry gadget status: boost is active and on cooldown', sn.g.length === 15 && sn.g[3]! > 10 && sn.g[4]! > 2, JSON.stringify(sn.g.slice(3, 5)));
+  ok('snapshots carry gadget status: boost is active and on cooldown', sn.g.length === GADGET_ORDER.length * 3 && sn.g[3]! > 10 && sn.g[4]! > 2, JSON.stringify(sn.g.slice(3, 5)));
   ok('server applies the boost to the authoritative state (speedMul in the full state)', sn.me[35] === 1.5, String(sn.me[35]));
   runner.send({ t: 'use', g: 'boost' }); ok('second use while recharging is refused', await runner.expectError('gadget'));
   runner.send({ t: 'use', g: 'decoy' }); await sleep(250);

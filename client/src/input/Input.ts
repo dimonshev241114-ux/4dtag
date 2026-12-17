@@ -23,7 +23,7 @@ export class Input {
       if (!this.locked) return;
       if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
       this.keys.add(e.code);
-      const m = /^(?:Digit|Numpad)([1-5])$/.exec(e.code);
+      const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
       if (m && !e.repeat) { this.gadgetQueue.push(Number(m[1]) - 1); if (this.gadgetQueue.length > 4) this.gadgetQueue.shift(); }
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));

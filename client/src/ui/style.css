@@ -187,3 +187,10 @@ canvas.preview { width: 300px; height: 384px; max-width: 100%; border-radius: 14
 .swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--cyan, #4cf2ff), 0 0 14px rgba(76,242,255,.6); }
 .chip { padding: 8px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.05); color: #dfe8ff; cursor: pointer; font: inherit; }
 .chip.on { background: rgba(76,242,255,.2); border-color: var(--cyan, #4cf2ff); color: #fff; }
+
+/* minimap */
+#minimap { position: absolute; left: 14px; top: 58px; width: 190px; height: 190px; border-radius: 50%; border: 2px solid rgba(76,242,255,.55); box-shadow: 0 0 18px rgba(0,0,0,.6), inset 0 0 20px rgba(0,0,0,.5); opacity: .92; }
+#hud.spectating #minimap { opacity: .75; }
+#netstats { left: 220px !important; }
+
+#whiteout { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; z-index: 5; }

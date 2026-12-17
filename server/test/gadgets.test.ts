@@ -1,4 +1,4 @@
-import { initRapier, ROUND, TICK_RATE, BTN, DEFAULT_MAP_ID, getMap, GADGETS, GADGET_TUNING as T, VF, decodeView, type ServerMsg } from '@4dtag/shared';
+import { initRapier, ROUND, TICK_RATE, BTN, DEFAULT_MAP_ID, getMap, GADGETS, GADGET_ORDER, GADGET_TUNING as T, VF, decodeView, type ServerMsg } from '@4dtag/shared';
 import { GameSim } from '../src/GameSim';
 import { Round } from '../src/Round';
 import { GadgetSystem } from '../src/Gadgets';
@@ -287,7 +287,7 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
   {
     const t = setup(3);
     const st = t.gad.status(2);
-    ok('status has 3 numbers per gadget (cooldown, active, ammo)', st.length === 15 && st[14] === T.freeze.ammo && st[2] === -1);
+    ok('status has 3 numbers per gadget (cooldown, active, ammo)', st.length === GADGET_ORDER.length * 3 && st[14] === T.freeze.ammo && st[2] === -1);
     t.gad.use(2, 'boost'); t.step();
     const s2 = t.gad.status(2);
     ok('status reflects cooldown and active time', s2[3]! > 17 && s2[4]! > 3, `${s2[3]} ${s2[4]}`);

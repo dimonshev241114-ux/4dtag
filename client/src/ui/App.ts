@@ -1,7 +1,8 @@
 
 import { audio } from '../audio/Audio';
-import { ARMOR_COLORS, HELMET_NAMES, PACK_NAMES, PLAYER_COLORS, SUIT_COLORS, VISOR_COLORS } from '@4dtag/shared';
+import { ARMOR_COLORS, CLASSES, GADGETS, classesFor, HELMET_NAMES, PACK_NAMES, PLAYER_COLORS, SUIT_COLORS, VISOR_COLORS } from '@4dtag/shared';
 import { Preview } from './Preview';
+import { codeIsValid, isClassAvailable, isUnlocked, saveCode, savedCode } from './unlock';
 import {
   DEFAULT_MAP_ID, MAPS, MAX_PLAYERS, MIN_PLAYERS, ROOM_CODE_CHARS, ROOM_CODE_LEN,
   type RoomInfo, type RoundInfo, type ServerMsg,
@@ -46,6 +47,8 @@ export class App {
     this.renderer.setQuality(this.settings.quality); this.renderer.setAutoScale(this.settings.autoScale);
     this.initAudio();
     this.conn.setLook(this.settings.look);
+    this.conn.cls = { ...this.settings.cls };
+    this.conn.unlock = savedCode();
     this.conn.onMessage = (m) => this.onMessage(m);
     this.conn.onStatus = (s, d) => this.onStatus(s, d);
     window.addEventListener('keydown', (e) => {
@@ -215,6 +218,14 @@ export class App {
       sv.textContent = `${s.sensitivity.toFixed(2)}×`; fv.textContent = `${s.fov}°`;
       this.input.sensitivity = BASE_SENS * s.sensitivity; saveSettings(s);
     };
+    const codeIn = h('input.txt', { type: 'text', placeholder: 'Secret code', autocomplete: 'off', spellcheck: false, maxLength: 64, 'aria-label': 'Secret code' });
+    const codeMsg = h('p.hint', null, isUnlocked() ? '★ Secret class unlocked: pick Phantom under Customize → Runner class.' : '');
+    const tryCode = () => {
+      const c = codeIn.value;
+      if (codeIsValid(c)) { saveCode(c); this.conn.sendUnlock(c); codeMsg.textContent = '★ Unlocked! Phantom is now available under Customize → Runner class.'; codeIn.value = ''; this.toast('Secret class unlocked'); }
+      else codeMsg.textContent = 'Wrong code.';
+    };
+    codeIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') tryCode(); });
     for (const el of [sens, fov, stats, qual, auto, vm, vs, vmu]) el.addEventListener('input', apply);
     this.setScreen('settings', h('div.screen.card', { style: 'width:min(460px,92vw)' },
       h('h2', null, 'Settings'),
@@ -226,6 +237,7 @@ export class App {
       h('div.set-row', null, h('label.field', null, 'Effects volume'), vs),
       h('div.set-row', null, h('label.field', null, 'Music volume'), vmu),
       h('div.set-row', null, h('label.field', { htmlFor: 'st' }, stats, '  Show network stats (F3)')),
+      h('div.set-row', null, h('label.field', null, 'Secret code'), h('div', { style: 'display:flex;gap:8px' }, codeIn, h('button.btn', { onclick: tryCode }, 'Unlock')), codeMsg),
       h('p.hint', null, 'Settings are saved in this browser and apply immediately.'),
       h('div.lobby-actions', null, h('button.btn.primary', { onclick: () => this.showMenu() }, 'Back')),
     ));
@@ -249,15 +261,25 @@ export class App {
     const chips = (field: 'helmet' | 'pack', names: readonly string[], label: string) => h('div.opt', null,
       h('label.field', null, label),
       h('div.chips', null, ...names.map((n, i) => h('button.chip' + (s.look[field] === i ? '.on' : ''), { onclick: () => { s.look[field] = i; commit(); } }, n))));
+    const classRow = (role: 'runner' | 'tagger') => {
+      const cur = CLASSES[s.cls[role]];
+      return h('div.opt', null,
+        h('label.field', null, role === 'runner' ? 'Runner class' : 'Tagger class'),
+        h('div.chips', null, ...classesFor(role).filter((c) => isClassAvailable(c.id) || false).map((c) => h('button.chip' + (s.cls[role] === c.id ? '.on' : ''), {
+          title: c.blurb, onclick: () => { s.cls[role] = c.id; saveSettings(s); this.conn.setClass(s.cls); render(); },
+        }, c.name + (c.id === 'phantom' ? ' ★' : '')))),
+        h('p.hint.cls', null, `${cur.blurb} Keys: ${cur.loadout.map((g, i) => `${i + 1} ${GADGETS[g].name}`).join(' · ')}`));
+    };
     let tagger = false;
     const render = () => this.setScreen('customize', h('div.screen.card.customize', null,
-      h('h2', null, 'Customize your soldier'),
+      h('h2', null, 'Customize your soldier & class'),
       h('div.cust-grid', null,
         h('div.cust-view', null, pv.canvas, h('p.hint', null, 'Drag to rotate'),
           h('button.btn', { onclick: () => { tagger = !tagger; pv.setTagger(tagger); render(); } }, tagger ? 'Preview: Tagger' : 'Preview: Runner')),
         h('div.cust-opts', null,
           swatches('suit', SUIT_COLORS, 'Undersuit'), swatches('armor', ARMOR_COLORS, 'Armour'), swatches('visor', VISOR_COLORS, 'Visor glow'),
           chips('helmet', HELMET_NAMES, 'Helmet'), chips('pack', PACK_NAMES, 'Backpack'),
+          classRow('runner'), classRow('tagger'),
           h('p.hint', null, 'Your team colour stays visible on the accents and name tag. The tagger always wears the red hunter armour.'))),
       h('div.lobby-actions', null, h('button.btn.primary', { onclick: () => { this.preview?.dispose(); this.preview = null; back(); } }, 'Done')),
     ));

@@ -1,6 +1,6 @@
 import {
-  DEFAULT_MAP_ID, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, ROUND_SECONDS_DEFAULT, SNAPSHOT_EVERY,
-  type ErrorCode, type GadgetId, type RoomInfo, type RoomPhase, type RoomSettings, type ServerMsg,
+  DEFAULT_CLASSES, DEFAULT_MAP_ID, LOCKED_CLASSES, MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, ROUND_SECONDS_DEFAULT, SNAPSHOT_EVERY,
+  type ErrorCode, type GadgetId, type RoomInfo, type RoomPhase, type RoomSettings, type ClassId, type ServerMsg,
 } from '@4dtag/shared';
 import { GameSim } from './GameSim';
 import { Round, pickTagger } from './Round';
@@ -18,6 +18,7 @@ export class Room {
   sim: GameSim | null = null;
   round: Round | null = null;
   gadgets: GadgetSystem | null = null;
+  private matchClasses = new Map<number, ClassId>();
   private lastTagger: number | null = null;
   readonly createdAt = Date.now();
 
@@ -144,7 +145,13 @@ export class Room {
     const tagger = pickTagger(this.members.map((m) => m.id), this.lastTagger);
     this.lastTagger = tagger;
     this.round = new Round(sim, this.members.map((m) => m.id), tagger, this.settings.roundSeconds, { name: names, notice: (msg) => this.notice(msg) }, CONFIG.countdownSeconds, CONFIG.maxCaptures);
-    this.gadgets = new GadgetSystem(sim, this.round, (msg) => this.broadcast(msg));
+    const round = this.round;
+    this.matchClasses = new Map(this.members.map((m) => {
+      let c = round.roleOf(m.id) === 'tagger' ? m.classes.tagger : m.classes.runner;
+      if (LOCKED_CLASSES.includes(c) && !m.unlocked) c = DEFAULT_CLASSES[round.roleOf(m.id) === 'tagger' ? 'tagger' : 'runner'];   // locked class without the code
+      return [m.id, c];
+    }));
+    this.gadgets = new GadgetSystem(sim, this.round, (msg) => this.broadcast(msg), this.matchClasses);
     this.phase = 'playing';
     log(`room ${this.code}: match started on ${this.settings.mapId} with ${this.members.length} players, tagger ${names(tagger)}`);
     this.broadcastRoom();
@@ -158,7 +165,7 @@ export class Room {
     const sim = this.sim!;
     return {
       t: 'match', mapId: this.settings.mapId, tick: sim.tickCount,
-      players: this.members.filter((m) => sim.has(m.id)).map((m) => ({ id: m.id, name: m.name, color: PLAYER_COLORS[m.slot % PLAYER_COLORS.length]!, look: m.look, state: sim.fullState(m.id) })),
+      players: this.members.filter((m) => sim.has(m.id)).map((m) => ({ id: m.id, name: m.name, color: PLAYER_COLORS[m.slot % PLAYER_COLORS.length]!, look: m.look, state: sim.fullState(m.id), cls: this.matchClasses.get(m.id) })),
     };
   }
 

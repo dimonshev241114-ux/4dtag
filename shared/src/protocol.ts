@@ -1,5 +1,5 @@
 import { TICK_RATE } from './constants';
-import type { GadgetId } from './gadgets';
+import type { ClassChoice, ClassId, GadgetId } from './gadgets';
 
 export const PROTOCOL_VERSION = 1;
 export const MAX_PLAYERS = 4;
@@ -76,7 +76,9 @@ export type WireCmd = [number, number, number, number, number, number];
 
 // ---------- client -> server ----------
 export type ClientMsg =
-  | { t: 'hello'; v: number; name: string; token?: string; look?: Look }
+  | { t: 'hello'; v: number; name: string; token?: string; look?: Look; cls?: ClassChoice; unlock?: string }
+  | { t: 'class'; cls: ClassChoice }
+  | { t: 'unlock'; code: string }
   | { t: 'create' }
   | { t: 'join'; code: string }
   | { t: 'quick' }
@@ -93,7 +95,7 @@ export type ClientMsg =
   | { t: 'ping'; ts: number };
 
 // ---------- server -> client ----------
-export interface MatchPlayer { id: number; name: string; color: number; look: Look; state: number[] }
+export interface MatchPlayer { id: number; name: string; color: number; look: Look; state: number[]; /** the class this player plays this round (role-specific) */ cls?: ClassId }
 export type ServerMsg =
   | { t: 'welcome'; id: number; token: string; v: number; resumed: boolean }
   | { t: 'room'; room: RoomInfo }
@@ -103,7 +105,7 @@ export type ServerMsg =
   | { t: 'match'; mapId: string; tick: number; players: MatchPlayer[] }
   | { t: 'round'; round: RoundInfo }
   /** one-shot visual effect: 'freeze' beam / 'blink' / decoy 'pop' (a = start, b = end) */
-  | { t: 'fx'; k: 'freeze' | 'blink' | 'pop'; by: number; a: number[]; b: number[]; hit?: boolean }
+  | { t: 'fx'; k: 'freeze' | 'blink' | 'pop' | 'throw' | 'land' | 'burst'; by: number; a: number[]; b: number[]; hit?: boolean; /** grenade type for throw/land/burst */ g?: GadgetId; /** burst: affected players as [id, seconds, id, seconds...] */ v?: number[] }
   /** r = [phaseIndex, secondsLeft, rescueProgress 0..1, dimension 0|1, secondsToNextShift (-1 = none)] */
   | { t: 'snap'; k: number; a: number; me: number[]; o: number[][]; r: number[]; g: number[]; d: number[][] }
   | { t: 'pong'; ts: number; k: number };

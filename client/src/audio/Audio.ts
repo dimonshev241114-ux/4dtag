@@ -155,8 +155,26 @@ export class AudioEngine {
       case 'boost': this.tone(d, 200, 900, 0.35, 'sawtooth', 0.12); this.tone(d, 400, 1400, 0.35, 'square', 0.05); this.burst(d, 0.4, 'highpass', 1000, 5000, 0.7, 0.2); break;
       case 'decoy': this.tone(d, 660, 660, 0.12, 'sine', 0.2); this.tone(d, 880, 880, 0.12, 'sine', 0.2, 0.1); this.tone(d, 1320, 1320, 0.2, 'sine', 0.15, 0.2); break;
       case 'blink': this.tone(d, 1800, 120, 0.22, 'sine', 0.35); this.burst(d, 0.18, 'highpass', 3000, 8000, 0.7, 0.3); break;
+      case 'phase': this.tone(d, 900, 60, 0.9, 'sine', 0.3); this.tone(d, 120, 480, 0.9, 'sawtooth', 0.1); this.burst(d, 0.9, 'bandpass', 3000, 300, 2, 0.25); for (let i = 0; i < 4; i++) this.tone(d, 1200 + i * 300, 400, 0.5, 'triangle', 0.06, i * 0.08); break;
+      case 'flash': case 'smoke': case 'emp': case 'cryo': this.tone(d, 300, 520, 0.12, 'triangle', 0.18); this.burst(d, 0.12, 'bandpass', 1200, 2400, 2, 0.15); break;
       case 'freeze': this.tone(d, 2400, 600, 0.25, 'sawtooth', 0.12); this.burst(d, 0.25, 'bandpass', 5000, 2500, 4, 0.25); this.tone(d, 150, 60, 0.2, 'sine', 0.3); break;
     }
+  }
+  grenadeBurst(g: string, pos?: { x: number; y: number; z: number }) {
+    if (!this.ready) return; const d = this.out(pos, 1.3);
+    switch (g) {
+      case 'flash': this.burst(d, 0.35, 'highpass', 800, 6000, 0.7, 0.9); this.tone(d, 2800, 2800, 0.5, 'sine', 0.2); this.tone(d, 80, 30, 0.3, 'sine', 0.8); break;
+      case 'smoke': this.burst(d, 1.6, 'bandpass', 1800, 700, 0.8, 0.4); this.tone(d, 70, 50, 0.4, 'sine', 0.35); break;
+      case 'emp': this.tone(d, 1500, 90, 0.6, 'sawtooth', 0.3); this.burst(d, 0.5, 'bandpass', 3000, 400, 2, 0.4); this.tone(d, 60, 30, 0.5, 'sine', 0.6); break;
+      case 'cryo': for (let i = 0; i < 6; i++) this.tone(d, 3000 + i * 400, 1500, 0.4, 'sine', 0.09, i * 0.03); this.burst(d, 0.7, 'highpass', 3500, 9000, 1, 0.3); this.tone(d, 90, 40, 0.3, 'sine', 0.5); break;
+    }
+  }
+  /** the ringing in your ears after a flashbang (fades out over `secs`) */
+  flashRing(secs: number) {
+    if (!this.ready) return; const c = this.ctx!, d = this.out(), now = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = 5200;
+    g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(0.16, now + 0.05); g.gain.setValueAtTime(0.16, now + secs * 0.4); g.gain.exponentialRampToValueAtTime(0.0001, now + secs);
+    o.connect(g); g.connect(d); o.start(now); o.stop(now + secs + 0.05);
   }
   freezeHit(pos?: { x: number; y: number; z: number }) { if (!this.ready) return; const d = this.out(pos); this.burst(d, 0.5, 'highpass', 3500, 9000, 1, 0.3); for (let i = 0; i < 5; i++) this.tone(d, 2400 + i * 380, 1800 + i * 200, 0.3, 'sine', 0.07, i * 0.04); }
   pop(pos?: { x: number; y: number; z: number }) { if (!this.ready) return; const d = this.out(pos); this.tone(d, 900, 100, 0.2, 'triangle', 0.3); this.burst(d, 0.15, 'highpass', 2000, 6000, 1, 0.25); }

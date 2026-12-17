@@ -14,4 +14,4 @@ Run the same commands on a VPS (or forward the port) and share http://<server-ip
     npm run dev:client      # Vite on :5173 (start the server too)
     cd server && npx tsx test/movement.test.ts
 
-Controls: WASD, Shift sprint, Space jump (x2), Ctrl crouch/slide, E grapple, 1-5 gadgets.
+Controls: WASD, Shift sprint, Space jump (x2), Ctrl crouch/slide, E or right mouse = grapple, 1-4 = your class gadgets (grenades included; pick your class in Customize).

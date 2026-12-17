@@ -137,3 +137,19 @@ Gadgets: Invisibility, Speed Boost, Hologram Decoy, Mini Teleporter **plus a Fre
 - `e2e4.cjs` (scratchpad): 4 real browser sessions — lobby, full-room refusal, looks relayed (12 pairs), capture, prison, rescue, reconnect mid-match, results, rematch (tagger rotates), back to lobby, no console errors.
 - Full regression: server suites + mp/round/gadget/spec/dim/maps-browser/p8 all pass.
 - Known gaps: no bloom; "land" viewmodel cue unwired; software-GL only tested (no real GPU numbers).
+
+## Phase 10 — Minimap, classes, grenades (done)
+- `client/ui/Minimap.ts`: round player-centred minimap (map baked once, rotates with the view); shows only what the server sends (hidden/invisible players have no pose), prison + switch markers.
+- Grenades (`shared/gadgets.ts`, `server/Gadgets.ts`): Flashbang (blind + slow, depends on distance, facing and line of sight), Smoke (hides everyone inside from anyone >3 m), EMP (tagger: cancels runner invis/boost/decoys, jams cooldowns), Cryo (runner: slow field for the tagger). Server simulates the throw (ballistic, ray-collided, fuse); client only draws it (`render/Grenades.ts`) and plays fx/audio.
+- Classes: runner Scout / Ghost / Support / Operative, tagger Hunter / Breacher / Stalker. Loadout (keys 1..n), cooldown multiplier and ammo bonus are enforced on the server; chosen per role in Customize, sent with hello / `class` message, announced in `match` (`cls`).
+- Protocol: `class` msg, hello.cls, fx kinds throw/land/burst, MatchPlayer.cls. Status array is now 9 gadgets x 3.
+- Duplicate-tab fix: a tab that inherits a copy of sessionStorage asks other tabs (BroadcastChannel) whether the token is in use and starts a fresh session if so.
+- Tests: `server/test/grenades.test.ts`; browser: gren-test, dup, gadget-test (Operative class), full regression green.
+- Known gaps: grenade flight on the client is predicted ballistically until the server's `land`; smoke is drawn as soft spheres (no volumetrics); bots not implemented yet.
+
+## Phase 11 — Phantom class / 4D Shift (done)
+- Gadget `phase` (10 s, cooldown 30 s, runner only): invisible to everyone (and so absent from snapshots and the minimap), revealed only within 1.5 m, movement x0.85, cancelled by EMP.
+- Class `phantom` (4D Shift, Decoy, Boost), locked: needs the secret code (SHA-256 hash in `shared/gadgets.ts` `UNLOCK_HASH`; the code is typed in Settings). The server checks the code itself (`unlock` in hello / message) and falls back to Scout when a client claims Phantom without it.
+- `client/render/PhaseFx.ts`: full-screen shader (scene -> render target -> depth-crease/silhouette neon edges, rainbow palette, mirror about the centre, rotating nested-cube lattice). Only changes how the local player sees the world.
+- Tests: `server/test/phantom.test.ts`; browser `phantom-test.cjs`, `code-test.cjs`.
+- Notes: unlocked state lives in the browser (localStorage); the server only verifies the code. Time is not slowed globally - the player is slower (x0.85).
